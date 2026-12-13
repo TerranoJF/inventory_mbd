@@ -20,11 +20,8 @@ BEGIN
 
     START TRANSACTION;
 
-    IF p_username IS NULL OR TRIM(p_username) = ''
-       OR p_password IS NULL OR p_password = '' THEN
-        SIGNAL SQLSTATE '45004'
-        SET MESSAGE_TEXT = 'Username dan password wajib diisi';
-    END IF;
+    DO assert_required_text(p_username, 'Username dan password wajib diisi');
+    DO assert_required_text(p_password, 'Username dan password wajib diisi');
 
     SELECT id_user
     INTO v_id_user

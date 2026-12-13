@@ -237,11 +237,17 @@ database/
   install.sql             # Installer seluruh objek database dan data awal
   schema.sql              # Database dan tabel
   procedure*.sql          # Stored procedure dan trigger
-  function.sql            # Function validasi role dan hash password
+  function.sql            # Function validasi bersama dan hash password
   view.sql                # View untuk data dan laporan
   seeder.sql              # Data contoh
   userPrevilage.sql       # Akun database aplikasi dan hak EXECUTE
 ```
+
+## Alur validasi database
+
+Validasi yang berulang dipusatkan di `database/function.sql` melalui beberapa fungsi sesuai tanggung jawabnya, seperti validasi role, teks wajib, angka, role aplikasi, rentang tanggal, barang aktif, dan stok. Stored procedure memanggil fungsi ini agar aturan yang sama tidak perlu ditulis ulang.
+
+Fungsi-fungsi tersebut hanya memeriksa keadaan dan menolak data yang tidak valid. Trigger `BEFORE` tetap menjalankan pemeriksaan sebelum perubahan disimpan, sedangkan trigger `AFTER` tetap memperbarui stok setelah transaksi barang masuk/keluar berubah. Dengan demikian, validasi dapat digunakan ulang tanpa memindahkan operasi perubahan stok ke fungsi.
 
 ## Catatan hasil peninjauan
 

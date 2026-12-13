@@ -21,8 +21,6 @@ CREATE PROCEDURE check_barang(
     IN p_kode_barang VARCHAR(20)
 )
 BEGIN
-    DECLARE v_aktif TINYINT DEFAULT NULL;
-
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
     BEGIN
         ROLLBACK;
@@ -31,27 +29,15 @@ BEGIN
 
     START TRANSACTION;
 
-    IF check_role(p_id_user, 'ADMIN,PETUGAS') = FALSE THEN
-        SIGNAL SQLSTATE '45003'
-        SET MESSAGE_TEXT = 'Akses ditolak. Hanya ADMIN dan PETUGAS yang dapat mengelola barang masuk';
-    END IF;
+    DO assert_role(p_id_user, 'ADMIN,PETUGAS', 'Akses ditolak. Hanya ADMIN dan PETUGAS yang dapat mengelola barang masuk');
 
-     IF p_kode_barang IS NULL OR TRIM(p_kode_barang) = '' THEN
-        SIGNAL SQLSTATE '45004'
-        SET MESSAGE_TEXT = 'Kode barang wajib diisi';
-    END IF;
+    DO assert_required_text(p_kode_barang, 'Kode barang wajib diisi');
 
-    SELECT is_active INTO v_aktif FROM barang WHERE kode_barang = p_kode_barang;
-
-    IF v_aktif IS NULL THEN
-        SIGNAL SQLSTATE '45005'
-        SET MESSAGE_TEXT = 'Barang tidak ditemukan';
-    END IF;
-
-    IF v_aktif = 0 THEN
-        SIGNAL SQLSTATE '45008'
-        SET MESSAGE_TEXT = 'Barang sudah dinonaktifkan';
-    END IF;
+    DO assert_active_barang(
+        p_kode_barang,
+        'Barang tidak ditemukan',
+        'Barang sudah dinonaktifkan'
+    );
 
     COMMIT;
 
@@ -86,22 +72,12 @@ BEGIN
 
     START TRANSACTION;
 
-    IF check_role(p_id_user, 'ADMIN,PETUGAS') = FALSE THEN
-        SIGNAL SQLSTATE '45003'
-        SET MESSAGE_TEXT = 'Akses ditolak. Hanya ADMIN dan PETUGAS yang dapat mengelola barang';
-    END IF;
+    DO assert_role(p_id_user, 'ADMIN,PETUGAS', 'Akses ditolak. Hanya ADMIN dan PETUGAS yang dapat mengelola barang');
 
-    IF p_kode_barang IS NULL OR TRIM(p_kode_barang) = ''
-       OR p_nama_barang IS NULL OR TRIM(p_nama_barang) = ''
-       OR p_kategori IS NULL OR TRIM(p_kategori) = '' THEN
-        SIGNAL SQLSTATE '45004'
-        SET MESSAGE_TEXT = 'Kode barang, nama barang, dan kategori wajib diisi';
-    END IF;
-
-    IF COALESCE(p_stok_minimum, 0) < 0 THEN
-        SIGNAL SQLSTATE '45004'
-        SET MESSAGE_TEXT = 'Stok minimum tidak boleh negatif';
-    END IF;
+    DO assert_required_text(p_kode_barang, 'Kode barang, nama barang, dan kategori wajib diisi');
+    DO assert_required_text(p_nama_barang, 'Kode barang, nama barang, dan kategori wajib diisi');
+    DO assert_required_text(p_kategori, 'Kode barang, nama barang, dan kategori wajib diisi');
+    DO assert_nonnegative(COALESCE(p_stok_minimum, 0), 'Stok minimum tidak boleh negatif');
 
     SELECT is_active INTO v_aktif FROM barang WHERE kode_barang = TRIM(p_kode_barang);
 
@@ -135,10 +111,7 @@ BEGIN
 
     START TRANSACTION;
 
-    IF check_role(p_id_user, 'ADMIN,PETUGAS') = FALSE THEN
-        SIGNAL SQLSTATE '45003'
-        SET MESSAGE_TEXT = 'Akses ditolak. Hanya ADMIN dan PETUGAS yang dapat mengelola barang';
-    END IF;
+    DO assert_role(p_id_user, 'ADMIN,PETUGAS', 'Akses ditolak. Hanya ADMIN dan PETUGAS yang dapat mengelola barang');
 
     SET p_limit  = IF(p_limit IS NULL OR p_limit < 1, 50, LEAST(p_limit, 200));
     SET p_offset = IF(p_offset IS NULL OR p_offset < 0, 0, p_offset);
@@ -167,10 +140,7 @@ BEGIN
 
     START TRANSACTION;
 
-    IF check_role(p_id_user, 'ADMIN,PETUGAS') = FALSE THEN
-        SIGNAL SQLSTATE '45003'
-        SET MESSAGE_TEXT = 'Akses ditolak. Hanya ADMIN dan PETUGAS yang dapat mengelola barang';
-    END IF;
+    DO assert_role(p_id_user, 'ADMIN,PETUGAS', 'Akses ditolak. Hanya ADMIN dan PETUGAS yang dapat mengelola barang');
 
     SELECT COUNT(*) INTO v_ada FROM view_barang WHERE kode_barang = p_kode_barang;
 
@@ -205,17 +175,11 @@ BEGIN
 
     START TRANSACTION;
 
-    IF check_role(p_id_user, 'ADMIN,PETUGAS') = FALSE THEN
-        SIGNAL SQLSTATE '45003'
-        SET MESSAGE_TEXT = 'Akses ditolak. Hanya ADMIN dan PETUGAS yang dapat mengelola barang';
-    END IF;
+    DO assert_role(p_id_user, 'ADMIN,PETUGAS', 'Akses ditolak. Hanya ADMIN dan PETUGAS yang dapat mengelola barang');
 
-    IF p_nama_barang IS NULL OR TRIM(p_nama_barang) = ''
-       OR p_kategori IS NULL OR TRIM(p_kategori) = ''
-       OR p_stok_minimum IS NULL OR p_stok_minimum < 0 THEN
-        SIGNAL SQLSTATE '45004'
-        SET MESSAGE_TEXT = 'Nama, kategori, dan stok minimum (>= 0) wajib diisi';
-    END IF;
+    DO assert_required_text(p_nama_barang, 'Nama, kategori, dan stok minimum (>= 0) wajib diisi');
+    DO assert_required_text(p_kategori, 'Nama, kategori, dan stok minimum (>= 0) wajib diisi');
+    DO assert_nonnegative(COALESCE(p_stok_minimum, -1), 'Nama, kategori, dan stok minimum (>= 0) wajib diisi');
 
     SELECT COUNT(*) INTO v_ada FROM barang WHERE kode_barang = p_kode_barang AND is_active = 1 FOR UPDATE;
 
@@ -249,10 +213,7 @@ BEGIN
 
     START TRANSACTION;
 
-    IF check_role(p_id_user, 'ADMIN,PETUGAS') = FALSE THEN
-        SIGNAL SQLSTATE '45003'
-        SET MESSAGE_TEXT = 'Akses ditolak. Hanya ADMIN dan PETUGAS yang dapat mengelola barang';
-    END IF;
+    DO assert_role(p_id_user, 'ADMIN,PETUGAS', 'Akses ditolak. Hanya ADMIN dan PETUGAS yang dapat mengelola barang');
 
     SELECT COUNT(*) INTO v_ada FROM barang WHERE kode_barang = p_kode_barang AND is_active = 1 FOR UPDATE;
 

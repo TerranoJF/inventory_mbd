@@ -37,19 +37,11 @@ CREATE TRIGGER trg_barang_masuk_before
 BEFORE INSERT ON barang_masuk
 FOR EACH ROW
 BEGIN
-    DECLARE v_aktif TINYINT DEFAULT NULL;
-
-    SELECT is_active INTO v_aktif FROM barang WHERE kode_barang = NEW.kode_barang;
-
-    IF v_aktif IS NULL THEN
-        SIGNAL SQLSTATE '45005'
-        SET MESSAGE_TEXT = 'Barang tidak ditemukan';
-    END IF;
-
-    IF v_aktif = 0 THEN
-        SIGNAL SQLSTATE '45008'
-        SET MESSAGE_TEXT = 'Barang sudah dinonaktifkan, tidak dapat dipakai untuk barang masuk';
-    END IF;
+    DO assert_active_barang(
+        NEW.kode_barang,
+        'Barang tidak ditemukan',
+        'Barang sudah dinonaktifkan, tidak dapat dipakai untuk barang masuk'
+    );
 END$$
 
 CREATE TRIGGER trg_barang_masuk_after
@@ -65,7 +57,6 @@ CREATE TRIGGER trg_barang_masuk_before_update
 BEFORE UPDATE ON barang_masuk
 FOR EACH ROW
 BEGIN
-    DECLARE v_stok INT DEFAULT 0;
     DECLARE v_selisih INT DEFAULT 0;
 
     IF NEW.kode_barang <> OLD.kode_barang THEN
@@ -77,16 +68,18 @@ BEGIN
     SET v_selisih = IF(NEW.is_active = 1, NEW.jumlah, 0) - IF(OLD.is_active = 1, OLD.jumlah, 0);
 
     IF v_selisih < 0 THEN
-        SELECT stok INTO v_stok FROM barang WHERE kode_barang = OLD.kode_barang;
-
-        IF v_stok < (-v_selisih) THEN
-            IF NEW.is_active = 0 AND OLD.is_active = 1 THEN
-                SIGNAL SQLSTATE '45007'
-                SET MESSAGE_TEXT = 'Barang masuk tidak bisa dihapus, stok saat ini lebih kecil dari jumlah masuk';
-            ELSE
-                SIGNAL SQLSTATE '45007'
-                SET MESSAGE_TEXT = 'Jumlah barang masuk tidak bisa diturunkan, stok saat ini tidak mencukupi';
-            END IF;
+        IF NEW.is_active = 0 AND OLD.is_active = 1 THEN
+            DO assert_stock_available(
+                OLD.kode_barang,
+                -v_selisih,
+                'Barang masuk tidak bisa dihapus, stok saat ini lebih kecil dari jumlah masuk'
+            );
+        ELSE
+            DO assert_stock_available(
+                OLD.kode_barang,
+                -v_selisih,
+                'Jumlah barang masuk tidak bisa diturunkan, stok saat ini tidak mencukupi'
+            );
         END IF;
     END IF;
 END$$
@@ -104,15 +97,12 @@ CREATE TRIGGER trg_barang_masuk_before_delete
 BEFORE DELETE ON barang_masuk
 FOR EACH ROW
 BEGIN
-    DECLARE v_stok INT DEFAULT 0;
-
     IF OLD.is_active = 1 THEN
-        SELECT stok INTO v_stok FROM barang WHERE kode_barang = OLD.kode_barang;
-
-        IF v_stok < OLD.jumlah THEN
-            SIGNAL SQLSTATE '45007'
-            SET MESSAGE_TEXT = 'Barang masuk tidak bisa dihapus, stok saat ini lebih kecil dari jumlah masuk';
-        END IF;
+        DO assert_stock_available(
+            OLD.kode_barang,
+            OLD.jumlah,
+            'Barang masuk tidak bisa dihapus, stok saat ini lebih kecil dari jumlah masuk'
+        );
     END IF;
 END$$
 
@@ -146,38 +136,23 @@ BEGIN
 
     START TRANSACTION;
 
-    IF check_role(p_id_user, 'ADMIN,PETUGAS') = FALSE THEN
-        SIGNAL SQLSTATE '45003'
-        SET MESSAGE_TEXT = 'Akses ditolak. Hanya ADMIN dan PETUGAS yang dapat mengelola barang masuk';
-    END IF;
+    DO assert_role(p_id_user, 'ADMIN,PETUGAS', 'Akses ditolak. Hanya ADMIN dan PETUGAS yang dapat mengelola barang masuk');
 
-    IF p_kode_barang IS NULL OR TRIM(p_kode_barang) = '' THEN
-        SIGNAL SQLSTATE '45004'
-        SET MESSAGE_TEXT = 'Kode barang wajib diisi';
-    END IF;
-
-    IF p_jumlah IS NULL OR p_jumlah <= 0 THEN
-        SIGNAL SQLSTATE '45004'
-        SET MESSAGE_TEXT = 'Jumlah harus lebih dari 0';
-    END IF;
-
-    IF p_harga_masuk IS NULL OR p_harga_masuk < 0 THEN
-        SIGNAL SQLSTATE '45004'
-        SET MESSAGE_TEXT = 'Harga masuk tidak boleh kosong atau negatif';
-    END IF;
+    DO assert_required_text(p_kode_barang, 'Kode barang wajib diisi');
+    DO assert_positive(p_jumlah, 'Jumlah harus lebih dari 0');
+    DO assert_nonnegative(p_harga_masuk, 'Harga masuk tidak boleh kosong atau negatif');
 
     -- kunci baris barang supaya stok konsisten saat ada transaksi bersamaan
-    SELECT is_active INTO v_aktif FROM barang WHERE kode_barang = p_kode_barang FOR UPDATE;
+    SELECT is_active INTO v_aktif
+    FROM barang
+    WHERE kode_barang = p_kode_barang
+    FOR UPDATE;
 
-    IF v_aktif IS NULL THEN
-        SIGNAL SQLSTATE '45005'
-        SET MESSAGE_TEXT = 'Barang tidak ditemukan';
-    END IF;
-
-    IF v_aktif = 0 THEN
-        SIGNAL SQLSTATE '45008'
-        SET MESSAGE_TEXT = 'Barang sudah dinonaktifkan, tidak dapat dipakai untuk barang masuk';
-    END IF;
+    DO assert_barang_status(
+        v_aktif,
+        'Barang tidak ditemukan',
+        'Barang sudah dinonaktifkan, tidak dapat dipakai untuk barang masuk'
+    );
 
     INSERT INTO barang_masuk (kode_barang, id_user, jumlah, harga_masuk)
     VALUES (p_kode_barang, p_id_user, p_jumlah, p_harga_masuk);
@@ -206,10 +181,7 @@ BEGIN
 
     START TRANSACTION;
 
-    IF check_role(p_id_user, 'ADMIN,PETUGAS') = FALSE THEN
-        SIGNAL SQLSTATE '45003'
-        SET MESSAGE_TEXT = 'Akses ditolak. Hanya ADMIN dan PETUGAS yang dapat mengelola barang masuk';
-    END IF;
+    DO assert_role(p_id_user, 'ADMIN,PETUGAS', 'Akses ditolak. Hanya ADMIN dan PETUGAS yang dapat mengelola barang masuk');
 
     SET p_limit  = IF(p_limit IS NULL OR p_limit < 1, 50, LEAST(p_limit, 200));
     SET p_offset = IF(p_offset IS NULL OR p_offset < 0, 0, p_offset);
@@ -245,10 +217,7 @@ BEGIN
 
     START TRANSACTION;
 
-    IF check_role(p_id_user, 'ADMIN,PETUGAS') = FALSE THEN
-        SIGNAL SQLSTATE '45003'
-        SET MESSAGE_TEXT = 'Akses ditolak. Hanya ADMIN dan PETUGAS yang dapat mengelola barang masuk';
-    END IF;
+    DO assert_role(p_id_user, 'ADMIN,PETUGAS', 'Akses ditolak. Hanya ADMIN dan PETUGAS yang dapat mengelola barang masuk');
 
     SELECT COUNT(*) INTO v_ada FROM view_barang_masuk WHERE id_masuk = p_id_masuk;
 
@@ -285,20 +254,10 @@ BEGIN
 
     START TRANSACTION;
 
-    IF check_role(p_id_user, 'ADMIN,PETUGAS') = FALSE THEN
-        SIGNAL SQLSTATE '45003'
-        SET MESSAGE_TEXT = 'Akses ditolak. Hanya ADMIN dan PETUGAS yang dapat mengelola barang masuk';
-    END IF;
+    DO assert_role(p_id_user, 'ADMIN,PETUGAS', 'Akses ditolak. Hanya ADMIN dan PETUGAS yang dapat mengelola barang masuk');
 
-    IF p_jumlah IS NULL OR p_jumlah <= 0 THEN
-        SIGNAL SQLSTATE '45004'
-        SET MESSAGE_TEXT = 'Jumlah harus lebih dari 0';
-    END IF;
-
-    IF p_harga_masuk IS NULL OR p_harga_masuk < 0 THEN
-        SIGNAL SQLSTATE '45004'
-        SET MESSAGE_TEXT = 'Harga masuk tidak boleh kosong atau negatif';
-    END IF;
+    DO assert_positive(p_jumlah, 'Jumlah harus lebih dari 0');
+    DO assert_nonnegative(p_harga_masuk, 'Harga masuk tidak boleh kosong atau negatif');
 
     SELECT kode_barang INTO v_kode FROM barang_masuk WHERE id_masuk = p_id_masuk AND is_active = 1 FOR UPDATE;
 
@@ -308,12 +267,16 @@ BEGIN
     END IF;
 
     -- kunci baris barang supaya cek stok di trigger aman
-    SELECT is_active INTO v_aktif FROM barang WHERE kode_barang = v_kode FOR UPDATE;
+    SELECT is_active INTO v_aktif
+    FROM barang
+    WHERE kode_barang = v_kode
+    FOR UPDATE;
 
-    IF v_aktif = 0 THEN
-        SIGNAL SQLSTATE '45008'
-        SET MESSAGE_TEXT = 'Barang sudah dinonaktifkan, data barang masuk tidak dapat diubah';
-    END IF;
+    DO assert_barang_status(
+        v_aktif,
+        'Barang tidak ditemukan',
+        'Barang sudah dinonaktifkan, data barang masuk tidak dapat diubah'
+    );
 
     UPDATE barang_masuk
     SET jumlah = p_jumlah,
@@ -334,8 +297,8 @@ CREATE PROCEDURE hapus_barang_masuk(
 )
 BEGIN
     DECLARE v_kode VARCHAR(20) DEFAULT NULL;
-    DECLARE v_jumlah INT DEFAULT NULL;
     DECLARE v_aktif TINYINT DEFAULT NULL;
+    DECLARE v_jumlah INT DEFAULT NULL;
     DECLARE v_stok INT DEFAULT NULL;
     DECLARE v_pesan VARCHAR(200) DEFAULT NULL;
 
@@ -347,10 +310,7 @@ BEGIN
 
     START TRANSACTION;
 
-    IF check_role(p_id_user, 'ADMIN,PETUGAS') = FALSE THEN
-        SIGNAL SQLSTATE '45003'
-        SET MESSAGE_TEXT = 'Akses ditolak. Hanya ADMIN dan PETUGAS yang dapat mengelola barang masuk';
-    END IF;
+    DO assert_role(p_id_user, 'ADMIN,PETUGAS', 'Akses ditolak. Hanya ADMIN dan PETUGAS yang dapat mengelola barang masuk');
 
     SELECT kode_barang, jumlah
     INTO v_kode, v_jumlah
@@ -363,12 +323,16 @@ BEGIN
         SET MESSAGE_TEXT = 'Data barang masuk tidak ditemukan';
     END IF;
 
-    SELECT is_active, stok INTO v_aktif, v_stok FROM barang WHERE kode_barang = v_kode FOR UPDATE;
+    SELECT is_active, stok INTO v_aktif, v_stok
+    FROM barang
+    WHERE kode_barang = v_kode
+    FOR UPDATE;
 
-    IF v_aktif = 0 THEN
-        SIGNAL SQLSTATE '45008'
-        SET MESSAGE_TEXT = 'Barang sudah dinonaktifkan, data barang masuk tidak dapat dihapus';
-    END IF;
+    DO assert_barang_status(
+        v_aktif,
+        'Barang tidak ditemukan',
+        'Barang sudah dinonaktifkan, data barang masuk tidak dapat dihapus'
+    );
 
     IF v_stok < v_jumlah THEN
         SET v_pesan = CONCAT('Barang masuk tidak bisa dihapus, stok saat ini (', v_stok,

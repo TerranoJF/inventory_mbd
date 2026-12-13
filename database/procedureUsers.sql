@@ -36,22 +36,13 @@ BEGIN
 
     START TRANSACTION;
 
-    IF check_role(p_id_user, 'ADMIN') = FALSE THEN
-        SIGNAL SQLSTATE '45003'
-        SET MESSAGE_TEXT = 'Akses ditolak. Hanya ADMIN yang dapat mengelola akun';
-    END IF;
+    DO assert_role(p_id_user, 'ADMIN', 'Akses ditolak. Hanya ADMIN yang dapat mengelola akun');
 
-    IF p_nama IS NULL OR TRIM(p_nama) = ''
-       OR p_username IS NULL OR TRIM(p_username) = ''
-       OR p_password IS NULL OR p_password = '' THEN
-        SIGNAL SQLSTATE '45004'
-        SET MESSAGE_TEXT = 'Nama, username, dan password wajib diisi';
-    END IF;
+    DO assert_required_text(p_nama, 'Nama, username, dan password wajib diisi');
+    DO assert_required_text(p_username, 'Nama, username, dan password wajib diisi');
+    DO assert_required_text(p_password, 'Nama, username, dan password wajib diisi');
 
-    IF p_role IS NULL OR p_role NOT IN ('ADMIN', 'PETUGAS', 'MANAGER') THEN
-        SIGNAL SQLSTATE '45004'
-        SET MESSAGE_TEXT = 'Role harus ADMIN, PETUGAS, atau MANAGER';
-    END IF;
+    DO assert_app_role(p_role);
 
     SELECT is_active INTO v_aktif FROM users WHERE username = TRIM(p_username);
 
@@ -89,10 +80,7 @@ BEGIN
 
     START TRANSACTION;
 
-    IF check_role(p_id_user, 'ADMIN') = FALSE THEN
-        SIGNAL SQLSTATE '45003'
-        SET MESSAGE_TEXT = 'Akses ditolak. Hanya ADMIN yang dapat mengelola akun';
-    END IF;
+    DO assert_role(p_id_user, 'ADMIN', 'Akses ditolak. Hanya ADMIN yang dapat mengelola akun');
 
     SELECT id_user, nama, username, role, created_at
     FROM view_users
@@ -117,10 +105,7 @@ BEGIN
 
     START TRANSACTION;
 
-    IF check_role(p_id_user, 'ADMIN') = FALSE THEN
-        SIGNAL SQLSTATE '45003'
-        SET MESSAGE_TEXT = 'Akses ditolak. Hanya ADMIN yang dapat mengelola akun';
-    END IF;
+    DO assert_role(p_id_user, 'ADMIN', 'Akses ditolak. Hanya ADMIN yang dapat mengelola akun');
 
     SELECT COUNT(*) INTO v_ada FROM view_users WHERE id_user = p_id_target;
 
@@ -163,21 +148,12 @@ BEGIN
 
     START TRANSACTION;
 
-    IF check_role(p_id_user, 'ADMIN') = FALSE THEN
-        SIGNAL SQLSTATE '45003'
-        SET MESSAGE_TEXT = 'Akses ditolak. Hanya ADMIN yang dapat mengelola akun';
-    END IF;
+    DO assert_role(p_id_user, 'ADMIN', 'Akses ditolak. Hanya ADMIN yang dapat mengelola akun');
 
-    IF p_nama IS NULL OR TRIM(p_nama) = ''
-       OR p_username IS NULL OR TRIM(p_username) = '' THEN
-        SIGNAL SQLSTATE '45004'
-        SET MESSAGE_TEXT = 'Nama dan username wajib diisi';
-    END IF;
+    DO assert_required_text(p_nama, 'Nama dan username wajib diisi');
+    DO assert_required_text(p_username, 'Nama dan username wajib diisi');
 
-    IF p_role IS NULL OR p_role NOT IN ('ADMIN', 'PETUGAS', 'MANAGER') THEN
-        SIGNAL SQLSTATE '45004'
-        SET MESSAGE_TEXT = 'Role harus ADMIN, PETUGAS, atau MANAGER';
-    END IF;
+    DO assert_app_role(p_role);
 
     SELECT role INTO v_role_lama FROM users WHERE id_user = p_id_target AND is_active = 1 FOR UPDATE;
 
@@ -218,10 +194,7 @@ BEGIN
 
     START TRANSACTION;
 
-    IF check_role(p_id_user, 'ADMIN') = FALSE THEN
-        SIGNAL SQLSTATE '45003'
-        SET MESSAGE_TEXT = 'Akses ditolak. Hanya ADMIN yang dapat mengelola akun';
-    END IF;
+    DO assert_role(p_id_user, 'ADMIN', 'Akses ditolak. Hanya ADMIN yang dapat mengelola akun');
 
     IF p_id_target = p_id_user THEN
         SIGNAL SQLSTATE '45004'

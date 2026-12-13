@@ -23,10 +23,7 @@ BEGIN
 
     START TRANSACTION;
 
-    IF check_role(p_id_user, 'ADMIN,MANAGER') = FALSE THEN
-        SIGNAL SQLSTATE '45003'
-        SET MESSAGE_TEXT = 'Akses ditolak. Hanya ADMIN dan MANAGER yang dapat melihat laporan';
-    END IF;
+    DO assert_role(p_id_user, 'ADMIN,MANAGER', 'Akses ditolak. Hanya ADMIN dan MANAGER yang dapat melihat laporan');
 
     SELECT kode_barang, nama_barang, kategori, stok, stok_minimum, status_stok
     FROM view_laporan_stok
@@ -49,20 +46,9 @@ BEGIN
 
     START TRANSACTION;
 
-    IF check_role(p_id_user, 'ADMIN,MANAGER') = FALSE THEN
-        SIGNAL SQLSTATE '45003'
-        SET MESSAGE_TEXT = 'Akses ditolak. Hanya ADMIN dan MANAGER yang dapat melihat laporan';
-    END IF;
+    DO assert_role(p_id_user, 'ADMIN,MANAGER', 'Akses ditolak. Hanya ADMIN dan MANAGER yang dapat melihat laporan');
 
-    IF p_tanggal_awal IS NULL OR p_tanggal_akhir IS NULL THEN
-        SIGNAL SQLSTATE '45004'
-        SET MESSAGE_TEXT = 'tanggal_awal dan tanggal_akhir wajib diisi (format YYYY-MM-DD)';
-    END IF;
-
-    IF p_tanggal_awal > p_tanggal_akhir THEN
-        SIGNAL SQLSTATE '45004'
-        SET MESSAGE_TEXT = 'tanggal_awal tidak boleh lebih besar dari tanggal_akhir';
-    END IF;
+    DO assert_date_range(p_tanggal_awal, p_tanggal_akhir);
 
     -- batas atas memakai "< tanggal_akhir + 1 hari" agar index tanggal_masuk tetap terpakai
     SELECT id_masuk, kode_barang, nama_barang, nama_user, jumlah, harga_masuk, total_harga, tanggal_masuk
@@ -88,20 +74,9 @@ BEGIN
 
     START TRANSACTION;
 
-    IF check_role(p_id_user, 'ADMIN,MANAGER') = FALSE THEN
-        SIGNAL SQLSTATE '45003'
-        SET MESSAGE_TEXT = 'Akses ditolak. Hanya ADMIN dan MANAGER yang dapat melihat laporan';
-    END IF;
+    DO assert_role(p_id_user, 'ADMIN,MANAGER', 'Akses ditolak. Hanya ADMIN dan MANAGER yang dapat melihat laporan');
 
-    IF p_tanggal_awal IS NULL OR p_tanggal_akhir IS NULL THEN
-        SIGNAL SQLSTATE '45004'
-        SET MESSAGE_TEXT = 'tanggal_awal dan tanggal_akhir wajib diisi (format YYYY-MM-DD)';
-    END IF;
-
-    IF p_tanggal_awal > p_tanggal_akhir THEN
-        SIGNAL SQLSTATE '45004'
-        SET MESSAGE_TEXT = 'tanggal_awal tidak boleh lebih besar dari tanggal_akhir';
-    END IF;
+    DO assert_date_range(p_tanggal_awal, p_tanggal_akhir);
 
     SELECT id_keluar, kode_barang, nama_barang, nama_user, jumlah, harga_keluar, total_harga, tanggal_keluar
     FROM view_barang_keluar
