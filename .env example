@@ -1,0 +1,23 @@
+PORT=3000
+
+DB_HOST=localhost
+DB_USER=root
+DB_PASSWORD=
+DB_NAME=inventory_mbd
+DB_PORT=3306
+
+# bisa diganti sesuai kebutuhan, tapi jangan diubah sembarangan karena dipakai untuk generate JWT token
+JWT_SECRET=inventory-mbd-secret-2026
+ 
+#  bisa diganti sesuikan dengan user previlage yang di tentukan di db
+DB_ADMIN_USER=db_admin
+DB_ADMIN_PASSWORD=admin_db123
+
+DB_PETUGAS_USER=db_petugas
+DB_PETUGAS_PASSWORD=petugas_db123
+
+DB_MANAGER_USER=db_manager
+DB_MANAGER_PASSWORD=manager_db123
+
+DB_LOGIN_USER=db_login
+DB_LOGIN_PASSWORD=login_db123
